@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SERP Q&A Builder · Gemini</title>
+<style>
+  :root{
+    --ink:#16201c;
+    --paper:#f6f4ec;
+    --moss:#3c5a45;
+    --moss-deep:#243d2d;
+    --clay:#b5602f;
+    --line:#d8d2c0;
+    --mono: 'JetBrains Mono', 'Courier New', monospace;
+    --serif: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--serif);padding:32px 20px 60px;}
+  .wrap{max-width:880px;margin:0 auto;}
+  header{display:flex;align-items:baseline;justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:22px;flex-wrap:wrap;gap:8px;}
+  .brand{font-size:26px;font-weight:600;letter-spacing:-0.01em;}
+  .brand span{color:var(--moss);}
+  .tag{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--moss-deep);border:1px solid var(--moss-deep);padding:4px 9px;border-radius:3px;}
+  .keybox{
+    background:#fffdf7;border:1.5px solid var(--moss);border-radius:5px;
+    padding:14px 16px;margin-bottom:24px;
+  }
+  .keybox label{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--moss-deep);margin-bottom:7px;}
+  .keybox input{width:100%;border:1.5px solid var(--line);border-radius:4px;padding:10px 12px;font-family:var(--mono);font-size:13px;background:#fff;}
+  .keybox .hint{margin-top:8px;}
+  .keybox .hint a{color:var(--moss-deep);}
+  .field{margin-bottom:20px;}
+  label{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--moss-deep);margin-bottom:7px;}
+  .hint{font-family:var(--mono);font-size:11px;color:#7a7461;margin-top:6px;letter-spacing:.01em;}
+  input[type=text], input[type=password], textarea{
+    width:100%;background:#fffdf7;border:1.5px solid var(--line);border-radius:4px;padding:11px 13px;
+    font-family:var(--serif);font-size:15px;color:var(--ink);resize:vertical;
+  }
+  input:focus, textarea:focus{outline:none;border-color:var(--moss);}
+  textarea#questions{min-height:220px;line-height:1.55;}
+  .row2{display:grid;grid-template-columns:1.2fr 1fr;gap:18px;}
+  @media (max-width:640px){.row2{grid-template-columns:1fr;}}
+  .run{
+    appearance:none;border:none;background:var(--ink);color:var(--paper);font-family:var(--mono);
+    font-size:13px;letter-spacing:.06em;text-transform:uppercase;padding:13px 22px;border-radius:4px;
+    cursor:pointer;display:inline-flex;align-items:center;gap:10px;transition:background .15s ease;
+  }
+  .run:hover{background:var(--moss-deep);}
+  .run:disabled{background:#a3a094;cursor:wait;}
+  .spinner{width:13px;height:13px;border-radius:50%;border:2px solid rgba(246,244,236,.35);border-top-color:var(--paper);animation:spin .7s linear infinite;display:none;}
+  .run.loading .spinner{display:inline-block;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .status{font-family:var(--mono);font-size:12px;color:var(--moss-deep);margin-top:14px;min-height:16px;white-space:pre-line;}
+  .status.err{color:var(--clay);}
+  section.result{margin-top:38px;border-top:2px solid var(--ink);padding-top:24px;}
+  .result-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;}
+  .result-head h2{font-size:18px;margin:0;}
+  .actions{display:flex;gap:8px;}
+  .ghost-btn{background:none;border:1.3px solid var(--ink);color:var(--ink);font-family:var(--mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;padding:7px 12px;border-radius:3px;cursor:pointer;}
+  .ghost-btn:hover{background:var(--ink);color:var(--paper);}
+  .output{background:#fffdf7;border:1.5px solid var(--line);border-radius:4px;padding:22px 24px;white-space:pre-wrap;line-height:1.65;font-size:15.5px;}
+  .notes{margin-top:16px;font-family:var(--mono);font-size:12px;color:#7a7461;line-height:1.6;}
+  .badge{display:inline-block;font-family:var(--mono);font-size:10px;background:var(--moss);color:#fff;padding:2px 6px;border-radius:2px;margin-right:6px;}
+  select{
+    width:100%;background:#fffdf7;border:1.5px solid var(--line);border-radius:4px;padding:10px 12px;
+    font-family:var(--mono);font-size:13px;color:var(--ink);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">SERP<span>QA</span></div>
+    <div class="tag">gemini · free tier · google search grounding</div>
+  </header>
+
+  <div class="keybox">
+    <label>Gemini API Key</label>
+    <input type="password" id="apiKey" placeholder="Paste your free Gemini API key">
+    <div class="hint">Get one free at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> — no card required. Your key is only kept in this page's memory for this session; it is never saved or sent anywhere except directly to Google's API from your browser.</div>
+  </div>
+
+  <div class="field">
+    <label>Model</label>
+    <select id="model">
+      <option value="gemini-2.5-flash">gemini-2.5-flash (recommended, stable free tier)</option>
+      <option value="gemini-flash-lite-latest">gemini-flash-lite-latest (higher free daily limit, slightly lighter)</option>
+      <option value="gemini-3.5-flash">gemini-3.5-flash (newest, may have tighter free quota)</option>
+    </select>
+    <div class="hint">Free tier is rate-limited (roughly 10 requests/min, a few hundred/day depending on model) — not unlimited, but plenty for this kind of use.</div>
+  </div>
+
+  <div class="field">
+    <label>Title</label>
+    <input type="text" id="title" placeholder="e.g. How to Choose a Running Shoe for Flat Feet">
+  </div>
+
+  <div class="field">
+    <label>Target Keywords (comma separated)</label>
+    <input type="text" id="keywords" placeholder="e.g. running shoes flat feet, stability running shoes, overpronation shoes">
+  </div>
+
+  <div class="row2">
+    <div class="field">
+      <label>Questions (one per line)</label>
+      <textarea id="questions" placeholder="What causes overpronation?&#10;Do flat feet need stability shoes?&#10;How often should running shoes be replaced?"></textarea>
+      <div class="hint">Each line becomes a heading, answered in whatever format matches what's actually ranking for it.</div>
+    </div>
+    <div class="field">
+      <label>Notes (optional)</label>
+      <textarea id="notes" style="min-height:220px" placeholder="Tone, audience, brand voice, anything specific to include or avoid."></textarea>
+    </div>
+  </div>
+
+  <button class="run" id="runBtn" onclick="runPipeline()">
+    <span class="spinner"></span><span id="runLabel">Research SERP &amp; generate</span>
+  </button>
+  <div class="status" id="status"></div>
+
+  <section class="result" id="resultSection" style="display:none;">
+    <div class="result-head">
+      <h2>Generated content</h2>
+      <div class="actions">
+        <button class="ghost-btn" onclick="copyOutput()">Copy</button>
+        <button class="ghost-btn" onclick="downloadOutput()">Download .txt</button>
+      </div>
+    </div>
+    <div class="output" id="output"></div>
+    <div class="notes" id="researchNotes"></div>
+  </section>
+</div>
+
+<script>
+let lastOutput = "";
+
+function setStatus(msg, isErr){
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = "status" + (isErr ? " err" : "");
+}
+
+function setLoading(on){
+  const btn = document.getElementById('runBtn');
+  const label = document.getElementById('runLabel');
+  btn.disabled = on;
+  btn.classList.toggle('loading', on);
+  label.textContent = on ? "Working..." : "Research SERP & generate";
+}
+
+function buildSystemPrompt(){
+  return `You are an SEO content writer. You will be given a title, a set of target keywords, and a list of questions.
+
+STEP 1: Use Google Search grounding to research what is currently ranking on Google for the given title/keywords and for the individual questions. Pay attention not just to what top pages say, but HOW they are structured: short paragraphs, numbered steps, bullet lists, tables, bolded key terms, comparison lists, FAQ blocks, typical section length, heading style.
+
+STEP 2: Write the final content so it mirrors the dominant format you observed among the top-ranking pages, not a fixed template. Cover every question provided, in order, using a heading per question (keep the question wording essentially as given, only fix obvious typos) — the content under each heading should take whatever shape matches what's actually ranking.
+
+RULES:
+- Naturally include the target keywords and closely related terms from your research, without keyword stuffing.
+- Do not invent specific facts, numbers, named contact details, prices, or claims of being an "official" source for anything you cannot verify from search results.
+- Do not present any phone number, email, or contact channel as the "official" channel of a real company unless your search results genuinely confirm it from that company's own official site.
+- Plain text formatting only: headings as plain lines, bullets as "- ", numbered steps as "1.", "2." etc, simple tables as pipe-separated rows. No markdown asterisks for bold, no excessive emojis.
+
+OUTPUT FORMAT: Return ONLY the final content (Title, then each question's heading followed by its content). After the content, add a line "---NOTES---" followed by a short 3-5 bullet summary of: what structural format the top-ranking pages used, and what related keywords/themes the research found. No preamble, nothing else.`;
+}
+
+async function callGemini(apiKey, model, system, userMsg){
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const body = {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts: [{ text: userMsg }] }],
+    tools: [{ google_search: {} }]
+  };
+
+  const resp = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey
+    },
+    body: JSON.stringify(body)
+  });
+
+  if(!resp.ok){
+    const t = await resp.text();
+    throw new Error("Gemini API error " + resp.status + ": " + t.slice(0, 350));
+  }
+  return await resp.json();
+}
+
+function extractText(data){
+  try{
+    const parts = data.candidates[0].content.parts;
+    return parts.filter(p => p.text).map(p => p.text).join("\n");
+  }catch(e){
+    return "";
+  }
+}
+
+async function runPipeline(){
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const model = document.getElementById('model').value;
+  const title = document.getElementById('title').value.trim();
+  const keywords = document.getElementById('keywords').value.trim();
+  const questionsRaw = document.getElementById('questions').value.trim();
+  const notes = document.getElementById('notes').value.trim();
+
+  const questions = questionsRaw.split("\n").map(q => q.trim()).filter(Boolean);
+
+  if(!apiKey){
+    setStatus("Add your free Gemini API key above first.", true);
+    return;
+  }
+  if(!keywords || questions.length === 0){
+    setStatus("Please add at least your target keywords and one question.", true);
+    return;
+  }
+
+  setLoading(true);
+  setStatus("Searching Google for pages currently ranking on these keywords...");
+
+  const system = buildSystemPrompt();
+  const userMsg = `TITLE: ${title || "(generate a suitable one from the keywords)"}
+TARGET KEYWORDS: ${keywords}
+EXTRA NOTES: ${notes || "(none)"}
+
+QUESTIONS TO ANSWER, IN ORDER:
+${questions.map((q,i) => (i+1) + ". " + q).join("\n")}`;
+
+  try{
+    const data = await callGemini(apiKey, model, system, userMsg);
+    setStatus("Finalizing content...");
+    const fullText = extractText(data);
+
+    if(!fullText){
+      setStatus("No content returned — check your API key/model, or try again.", true);
+      setLoading(false);
+      return;
+    }
+
+    let body = fullText;
+    let researchNotes = "";
+    const splitIdx = fullText.indexOf("---NOTES---");
+    if(splitIdx !== -1){
+      body = fullText.slice(0, splitIdx).trim();
+      researchNotes = fullText.slice(splitIdx + "---NOTES---".length).trim();
+    }
+
+    lastOutput = body;
+    document.getElementById('output').textContent = body;
+    document.getElementById('researchNotes').innerHTML = researchNotes
+      ? "<span class='badge'>SERP research</span>" + researchNotes.replace(/\n/g,"<br>")
+      : "";
+    document.getElementById('resultSection').style.display = "block";
+    document.getElementById('resultSection').scrollIntoView({behavior:"smooth", block:"start"});
+    setStatus("Done.");
+  }catch(err){
+    setStatus(String(err.message || err), true);
+  }finally{
+    setLoading(false);
+  }
+}
+
+function copyOutput(){
+  if(!lastOutput) return;
+
+  function fallbackCopy(){
+    const ta = document.createElement('textarea');
+    ta.value = lastOutput;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    let ok = false;
+    try{ ok = document.execCommand('copy'); }catch(e){ ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(lastOutput).then(
+      () => setStatus("Copied to clipboard."),
+      () => {
+        const ok = fallbackCopy();
+        setStatus(ok ? "Copied to clipboard." : "Couldn't copy automatically — select the text above and copy manually.", !ok);
+      }
+    );
+  } else {
+    const ok = fallbackCopy();
+    setStatus(ok ? "Copied to clipboard." : "Couldn't copy automatically — select the text above and copy manually.", !ok);
+  }
+}
+
+function downloadOutput(){
+  if(!lastOutput) return;
+  const blob = new Blob([lastOutput], {type:"text/plain"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = "generated-content.txt";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
